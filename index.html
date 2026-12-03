@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="km">
 <head>
@@ -12,9 +13,11 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icon-192.png">
+
   <style>
     :root { color-scheme: light; }
     * { box-sizing: border-box; }
+
     html, body {
       width: 100%;
       height: 100%;
@@ -25,6 +28,7 @@
       overflow: hidden;
       background: #fff;
     }
+
     body {
       position: fixed;
       inset: 0;
@@ -33,6 +37,7 @@
       height: 100dvh;
       overscroll-behavior: none;
     }
+
     #app-frame {
       display: block;
       width: 100%;
@@ -45,12 +50,40 @@
       border: 0;
       background: #fff;
     }
+
+    #cce-push-button {
+      position: fixed;
+      right: 14px;
+      bottom: 18px;
+      z-index: 99999;
+      display: none;
+      border: 0;
+      border-radius: 24px;
+      padding: 12px 17px;
+      background: #8f0b22;
+      color: white;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 3px 12px rgba(0,0,0,.22);
+      cursor: pointer;
+    }
+
+    #cce-push-button:disabled {
+      opacity: .65;
+      cursor: wait;
+    }
+
     @supports (height: 100dvh) {
       body { height: 100dvh; }
       #app-frame { height: 100dvh; }
     }
   </style>
+
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js"></script>
+  <script src="./firebase-config.js"></script>
 </head>
+
 <body>
   <iframe
     id="app-frame"
@@ -62,19 +95,141 @@
     referrerpolicy="strict-origin-when-cross-origin">
   </iframe>
 
+  <button id="cce-push-button" type="button">
+    🔔 បើកការជូនដំណឹង
+  </button>
+
   <script>
-    // Refresh the GitHub Pages shell when a new service worker is available.
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
-          .then(function (registration) {
-            registration.update().catch(function () {});
-          })
-          .catch(function (error) {
-            console.warn('Service worker registration failed:', error);
-          });
-      });
+    const appFrame = document.getElementById('app-frame');
+    const pushButton = document.getElementById('cce-push-button');
+
+    let cceRegistration = null;
+    let cceMessaging = null;
+    let cceLoggedIn = false;
+    let cceFcmToken = '';
+
+    // Register the single root service worker.
+    async function cceRegisterServiceWorker() {
+      if (!('serviceWorker' in navigator)) {
+        throw new Error('Browser មិនគាំទ្រ Service Worker ទេ។');
+      }
+
+      cceRegistration = await navigator.serviceWorker.register(
+        './service-worker.js',
+        { updateViaCache: 'none' }
+      );
+
+      await cceRegistration.update().catch(() => {});
+      return cceRegistration;
     }
+
+    // Initialize Firebase Messaging.
+    async function cceInitializeFirebase() {
+      const cfg = self.CCE_FIREBASE_CONFIG || {};
+
+      if (!cfg.apiKey || !self.CCE_FIREBASE_VAPID_KEY) {
+        throw new Error('Firebase Config ឬ VAPID Key មិនទាន់មាន។');
+      }
+
+      if (!firebase.apps.length) {
+        firebase.initializeApp(cfg);
+      }
+
+      if (typeof firebase.messaging.isSupported === 'function') {
+        const supported = await firebase.messaging.isSupported();
+        if (!supported) {
+          throw new Error('Browser នេះមិនគាំទ្រ Firebase Messaging ទេ។');
+        }
+      }
+
+      cceMessaging = firebase.messaging();
+    }
+
+    // Send FCM token back to the Apps Script iframe.
+    function cceSendTokenToApp(token) {
+      if (!token || !cceLoggedIn) return;
+
+      appFrame.contentWindow.postMessage({
+        type: 'CCE_FCM_TOKEN',
+        fcmToken: token,
+        device: navigator.userAgent.slice(0, 150)
+      }, '*');
+    }
+
+    // Receive authenticated login context from Apps Script.
+    window.addEventListener('message', function(event) {
+      if (event.source !== appFrame.contentWindow) return;
+
+      const data = event.data || {};
+
+      if (data.type !== 'CCE_AUTH_CONTEXT' || !data.token) return;
+
+      cceLoggedIn = true;
+      pushButton.style.display = 'block';
+
+      if (cceFcmToken) {
+        cceSendTokenToApp(cceFcmToken);
+      }
+    });
+
+    // User must click to grant notification permission.
+    pushButton.addEventListener('click', async function() {
+      pushButton.disabled = true;
+      pushButton.textContent = 'កំពុងភ្ជាប់...';
+
+      try {
+        if (!cceLoggedIn) {
+          throw new Error('សូម Login ចូលប្រព័ន្ធជាមុនសិន។');
+        }
+
+        const permission = await Notification.requestPermission();
+
+        if (permission !== 'granted') {
+          throw new Error('បងមិនទាន់អនុញ្ញាត Notification ទេ។');
+        }
+
+        if (!cceRegistration) {
+          await cceRegisterServiceWorker();
+        }
+
+        if (!cceMessaging) {
+          await cceInitializeFirebase();
+        }
+
+        const token = await cceMessaging.getToken({
+          vapidKey: self.CCE_FIREBASE_VAPID_KEY,
+          serviceWorkerRegistration: cceRegistration
+        });
+
+        if (!token) {
+          throw new Error('មិនអាចទទួលបាន FCM Token ទេ។');
+        }
+
+        cceFcmToken = token;
+        cceSendTokenToApp(token);
+
+        pushButton.textContent = '✓ Notification បានបើក';
+        pushButton.disabled = false;
+
+      } catch (error) {
+        console.error('CCE Push setup failed:', error);
+        alert(error.message || String(error));
+
+        pushButton.textContent = '🔔 បើកការជូនដំណឹង';
+        pushButton.disabled = false;
+      }
+    });
+
+    // Start PWA and Firebase initialization.
+    window.addEventListener('load', async function() {
+      try {
+        await cceRegisterServiceWorker();
+        await cceInitializeFirebase();
+        console.log('CCE PWA and Firebase Messaging initialized.');
+      } catch (error) {
+        console.error('CCE initialization failed:', error);
+      }
+    });
   </script>
 </body>
 </html>
