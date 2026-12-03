@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="km">
 <head>
@@ -19,60 +18,25 @@
     * { box-sizing: border-box; }
 
     html, body {
-      width: 100%;
-      height: 100%;
-      min-width: 0;
-      min-height: 100%;
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      background: #fff;
+      width: 100%; height: 100%; min-width: 0; min-height: 100%;
+      margin: 0; padding: 0; overflow: hidden; background: #fff;
     }
-
     body {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
+      position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh;
       overscroll-behavior: none;
     }
-
     #app-frame {
-      display: block;
-      width: 100%;
-      width: 100vw;
-      height: 100%;
-      min-width: 0;
-      min-height: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-      background: #fff;
+      display: block; width: 100%; width: 100vw; height: 100%;
+      min-width: 0; min-height: 0; margin: 0; padding: 0;
+      border: 0; background: #fff;
     }
-
     #cce-push-button {
-      position: fixed;
-      right: 14px;
-      bottom: 18px;
-      z-index: 99999;
-      display: none;
-      border: 0;
-      border-radius: 24px;
-      padding: 12px 17px;
-      background: #8f0b22;
-      color: white;
-      font-size: 14px;
-      font-weight: 700;
-      box-shadow: 0 3px 12px rgba(0,0,0,.22);
-      cursor: pointer;
+      position: fixed; right: 14px; bottom: 18px; z-index: 99999;
+      display: none; border: 0; border-radius: 24px; padding: 12px 17px;
+      background: #8f0b22; color: white; font-size: 14px; font-weight: 700;
+      box-shadow: 0 3px 12px rgba(0,0,0,.22); cursor: pointer;
     }
-
-    #cce-push-button:disabled {
-      opacity: .65;
-      cursor: wait;
-    }
-
+    #cce-push-button:disabled { opacity: .65; cursor: wait; }
     @supports (height: 100dvh) {
       body { height: 100dvh; }
       #app-frame { height: 100dvh; }
@@ -83,7 +47,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js"></script>
   <script src="./firebase-config.js"></script>
 </head>
-
 <body>
   <iframe
     id="app-frame"
@@ -95,9 +58,7 @@
     referrerpolicy="strict-origin-when-cross-origin">
   </iframe>
 
-  <button id="cce-push-button" type="button">
-    🔔 បើកការជូនដំណឹង
-  </button>
+  <button id="cce-push-button" type="button">🔔 បើកការជូនដំណឹង</button>
 
   <script>
     const appFrame = document.getElementById('app-frame');
@@ -108,47 +69,32 @@
     let cceLoggedIn = false;
     let cceFcmToken = '';
 
-    // Register the single root service worker.
     async function cceRegisterServiceWorker() {
       if (!('serviceWorker' in navigator)) {
         throw new Error('Browser មិនគាំទ្រ Service Worker ទេ។');
       }
-
       cceRegistration = await navigator.serviceWorker.register(
-        './service-worker.js',
-        { updateViaCache: 'none' }
+        './service-worker.js', { updateViaCache: 'none' }
       );
-
       await cceRegistration.update().catch(() => {});
       return cceRegistration;
     }
 
-    // Initialize Firebase Messaging.
     async function cceInitializeFirebase() {
       const cfg = self.CCE_FIREBASE_CONFIG || {};
-
       if (!cfg.apiKey || !self.CCE_FIREBASE_VAPID_KEY) {
         throw new Error('Firebase Config ឬ VAPID Key មិនទាន់មាន។');
       }
-
-      if (!firebase.apps.length) {
-        firebase.initializeApp(cfg);
-      }
-
+      if (!firebase.apps.length) firebase.initializeApp(cfg);
       if (typeof firebase.messaging.isSupported === 'function') {
         const supported = await firebase.messaging.isSupported();
-        if (!supported) {
-          throw new Error('Browser នេះមិនគាំទ្រ Firebase Messaging ទេ។');
-        }
+        if (!supported) throw new Error('Browser នេះមិនគាំទ្រ Firebase Messaging ទេ។');
       }
-
       cceMessaging = firebase.messaging();
     }
 
-    // Send FCM token back to the Apps Script iframe.
     function cceSendTokenToApp(token) {
       if (!token || !cceLoggedIn) return;
-
       appFrame.contentWindow.postMessage({
         type: 'CCE_FCM_TOKEN',
         fcmToken: token,
@@ -156,71 +102,59 @@
       }, '*');
     }
 
-    // Receive authenticated login context from Apps Script.
+    // Apps Script HtmlService can send from a nested googleusercontent.com frame.
+    // In that case event.source is not appFrame.contentWindow, so validate its origin.
     window.addEventListener('message', function(event) {
-      if (event.source !== appFrame.contentWindow) return;
-
       const data = event.data || {};
-
       if (data.type !== 'CCE_AUTH_CONTEXT' || !data.token) return;
+
+      const fromDirectAppFrame = event.source === appFrame.contentWindow;
+      let fromGoogleHtmlService = false;
+      try {
+        const senderHost = new URL(event.origin).hostname;
+        fromGoogleHtmlService = event.origin.startsWith('https://') &&
+          (senderHost === 'googleusercontent.com' || senderHost.endsWith('.googleusercontent.com'));
+      } catch (e) {}
+
+      if (!fromDirectAppFrame && !fromGoogleHtmlService) {
+        console.warn('CCE auth message ignored: untrusted sender origin', event.origin);
+        return;
+      }
 
       cceLoggedIn = true;
       pushButton.style.display = 'block';
-
-      if (cceFcmToken) {
-        cceSendTokenToApp(cceFcmToken);
-      }
+      console.log('CCE authenticated context received from Apps Script.');
+      if (cceFcmToken) cceSendTokenToApp(cceFcmToken);
     });
 
-    // User must click to grant notification permission.
     pushButton.addEventListener('click', async function() {
       pushButton.disabled = true;
       pushButton.textContent = 'កំពុងភ្ជាប់...';
-
       try {
-        if (!cceLoggedIn) {
-          throw new Error('សូម Login ចូលប្រព័ន្ធជាមុនសិន។');
-        }
-
+        if (!cceLoggedIn) throw new Error('សូម Login ចូលប្រព័ន្ធជាមុនសិន។');
+        if (!('Notification' in window)) throw new Error('Browser មិនគាំទ្រ Notification ទេ។');
         const permission = await Notification.requestPermission();
-
-        if (permission !== 'granted') {
-          throw new Error('បងមិនទាន់អនុញ្ញាត Notification ទេ។');
-        }
-
-        if (!cceRegistration) {
-          await cceRegisterServiceWorker();
-        }
-
-        if (!cceMessaging) {
-          await cceInitializeFirebase();
-        }
+        if (permission !== 'granted') throw new Error('បងមិនទាន់អនុញ្ញាត Notification ទេ។');
+        if (!cceRegistration) await cceRegisterServiceWorker();
+        if (!cceMessaging) await cceInitializeFirebase();
 
         const token = await cceMessaging.getToken({
           vapidKey: self.CCE_FIREBASE_VAPID_KEY,
           serviceWorkerRegistration: cceRegistration
         });
-
-        if (!token) {
-          throw new Error('មិនអាចទទួលបាន FCM Token ទេ។');
-        }
-
+        if (!token) throw new Error('មិនអាចទទួលបាន FCM Token ទេ។');
         cceFcmToken = token;
         cceSendTokenToApp(token);
-
         pushButton.textContent = '✓ Notification បានបើក';
-        pushButton.disabled = false;
-
       } catch (error) {
         console.error('CCE Push setup failed:', error);
         alert(error.message || String(error));
-
         pushButton.textContent = '🔔 បើកការជូនដំណឹង';
+      } finally {
         pushButton.disabled = false;
       }
     });
 
-    // Start PWA and Firebase initialization.
     window.addEventListener('load', async function() {
       try {
         await cceRegisterServiceWorker();
