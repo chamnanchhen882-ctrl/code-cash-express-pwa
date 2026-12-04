@@ -69,6 +69,11 @@
     let cceLoggedIn = false;
     let cceFcmToken = '';
 
+    // Remember the exact frame and origin that supplied the authenticated session.
+    // Apps Script HtmlService may send through a nested googleusercontent.com frame.
+    let cceAuthSource = null;
+    let cceAuthOrigin = '';
+
     async function cceRegisterServiceWorker() {
       if (!('serviceWorker' in navigator)) {
         throw new Error('Browser មិនគាំទ្រ Service Worker ទេ។');
@@ -94,18 +99,44 @@
     }
 
     function cceSendTokenToApp(token) {
-      if (!token || !cceLoggedIn) return;
-      appFrame.contentWindow.postMessage({
-        type: 'CCE_FCM_TOKEN',
-        fcmToken: token,
-        device: navigator.userAgent.slice(0, 150)
-      }, '*');
+      if (!token || !cceLoggedIn || !cceAuthSource || !cceAuthOrigin) {
+        console.warn('CCE FCM token not sent: authenticated Apps Script frame is not ready.');
+        return false;
+      }
+      try {
+        cceAuthSource.postMessage({
+          type: 'CCE_FCM_TOKEN',
+          fcmToken: token,
+          device: navigator.userAgent.slice(0, 150)
+        }, cceAuthOrigin);
+        console.log('CCE FCM token sent to the authenticated Apps Script frame.');
+        return true;
+      } catch (error) {
+        console.error('CCE FCM token postMessage failed:', error);
+        return false;
+      }
     }
 
-    // Apps Script HtmlService can send from a nested googleusercontent.com frame.
-    // In that case event.source is not appFrame.contentWindow, so validate its origin.
     window.addEventListener('message', function(event) {
       const data = event.data || {};
+
+      // Receive save acknowledgement only from the exact frame previously authenticated.
+      if (data.type === 'CCE_FCM_TOKEN_SAVED') {
+        if (event.source !== cceAuthSource || event.origin !== cceAuthOrigin) {
+          console.warn('CCE token acknowledgement ignored: untrusted sender.');
+          return;
+        }
+        if (data.success) {
+          pushButton.textContent = '✓ Token បានរក្សាទុក';
+          console.log('CCE Browser Push token saved to Apps Script.');
+        } else {
+          pushButton.textContent = '🔔 បើកការជូនដំណឹង';
+          console.error('CCE Browser Push token save failed:', data.error || 'Unknown error');
+          alert('រក្សាទុក FCM Token មិនបានទេ៖ ' + (data.error || 'សូមពិនិត្យ Apps Script'));
+        }
+        return;
+      }
+
       if (data.type !== 'CCE_AUTH_CONTEXT' || !data.token) return;
 
       const fromDirectAppFrame = event.source === appFrame.contentWindow;
@@ -121,9 +152,14 @@
         return;
       }
 
+      // Store the real sender. Do not post to appFrame.contentWindow or use "*":
+      // that may be the Apps Script wrapper, not the nested HtmlService page.
+      cceAuthSource = event.source;
+      cceAuthOrigin = event.origin;
       cceLoggedIn = true;
       pushButton.style.display = 'block';
       console.log('CCE authenticated context received from Apps Script.');
+
       if (cceFcmToken) cceSendTokenToApp(cceFcmToken);
     });
 
@@ -131,7 +167,9 @@
       pushButton.disabled = true;
       pushButton.textContent = 'កំពុងភ្ជាប់...';
       try {
-        if (!cceLoggedIn) throw new Error('សូម Login ចូលប្រព័ន្ធជាមុនសិន។');
+        if (!cceLoggedIn || !cceAuthSource || !cceAuthOrigin) {
+          throw new Error('សូម Login ចូលប្រព័ន្ធជាមុនសិន។');
+        }
         if (!('Notification' in window)) throw new Error('Browser មិនគាំទ្រ Notification ទេ។');
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') throw new Error('បងមិនទាន់អនុញ្ញាត Notification ទេ។');
@@ -144,8 +182,11 @@
         });
         if (!token) throw new Error('មិនអាចទទួលបាន FCM Token ទេ។');
         cceFcmToken = token;
-        cceSendTokenToApp(token);
-        pushButton.textContent = '✓ Notification បានបើក';
+
+        if (!cceSendTokenToApp(token)) {
+          throw new Error('ផ្ញើ FCM Token ទៅ Apps Script មិនបានទេ។ សូម Reload ហើយ Login ម្តងទៀត។');
+        }
+        pushButton.textContent = 'កំពុងរក្សាទុក Token...';
       } catch (error) {
         console.error('CCE Push setup failed:', error);
         alert(error.message || String(error));
