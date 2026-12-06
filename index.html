@@ -19,6 +19,11 @@
     #app-frame { display:block;width:100%;width:100vw;height:100%;min-width:0;min-height:0;margin:0;padding:0;border:0;background:#fff; }
     #cce-push-button { position:fixed;right:14px;bottom:18px;z-index:99999;display:none;border:0;border-radius:24px;padding:12px 17px;background:#8f0b22;color:white;font-size:14px;font-weight:700;box-shadow:0 3px 12px rgba(0,0,0,.22);cursor:pointer; }
     #cce-push-button:disabled { opacity:.65;cursor:wait; }
+    /* Mobile: hide the floating push shortcut so it no longer covers the AI button
+       or bottom navigation. Firebase, service-worker and token messaging remain intact. */
+    @media (max-width: 767px) {
+      #cce-push-button { display:none !important; }
+    }
     #cce-exit-overlay { position:fixed;inset:0;z-index:1000000;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(15,18,24,.48);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px); }
     #cce-exit-overlay.cce-visible { display:flex; }
     #cce-exit-dialog { width:min(100%,340px);padding:22px 20px 18px;border-radius:20px;background:#fff;color:#252525;box-shadow:0 16px 48px rgba(0,0,0,.24);text-align:center;font-family:Arial,sans-serif; }
