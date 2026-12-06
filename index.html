@@ -12,199 +12,138 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-
   <style>
-    :root { color-scheme: light; }
-    * { box-sizing: border-box; }
-
-    html, body {
-      width: 100%; height: 100%; min-width: 0; min-height: 100%;
-      margin: 0; padding: 0; overflow: hidden; background: #fff;
-    }
-    body {
-      position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh;
-      overscroll-behavior: none;
-    }
-    #app-frame {
-      display: block; width: 100%; width: 100vw; height: 100%;
-      min-width: 0; min-height: 0; margin: 0; padding: 0;
-      border: 0; background: #fff;
-    }
-    #cce-push-button {
-      position: fixed; right: 14px; bottom: 18px; z-index: 99999;
-      display: none; border: 0; border-radius: 24px; padding: 12px 17px;
-      background: #8f0b22; color: white; font-size: 14px; font-weight: 700;
-      box-shadow: 0 3px 12px rgba(0,0,0,.22); cursor: pointer;
-    }
-    #cce-push-button:disabled { opacity: .65; cursor: wait; }
-    @supports (height: 100dvh) {
-      body { height: 100dvh; }
-      #app-frame { height: 100dvh; }
-    }
+    :root { color-scheme: light; } * { box-sizing: border-box; }
+    html,body { width:100%;height:100%;min-width:0;min-height:100%;margin:0;padding:0;overflow:hidden;background:#fff; }
+    body { position:fixed;inset:0;width:100%;height:100vh;height:100dvh;overscroll-behavior:none; }
+    #app-frame { display:block;width:100%;width:100vw;height:100%;min-width:0;min-height:0;margin:0;padding:0;border:0;background:#fff; }
+    #cce-push-button { position:fixed;right:14px;bottom:18px;z-index:99999;display:none;border:0;border-radius:24px;padding:12px 17px;background:#8f0b22;color:white;font-size:14px;font-weight:700;box-shadow:0 3px 12px rgba(0,0,0,.22);cursor:pointer; }
+    #cce-push-button:disabled { opacity:.65;cursor:wait; }
+    #cce-exit-overlay { position:fixed;inset:0;z-index:1000000;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(15,18,24,.48);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px); }
+    #cce-exit-overlay.cce-visible { display:flex; }
+    #cce-exit-dialog { width:min(100%,340px);padding:22px 20px 18px;border-radius:20px;background:#fff;color:#252525;box-shadow:0 16px 48px rgba(0,0,0,.24);text-align:center;font-family:Arial,sans-serif; }
+    #cce-exit-icon { width:48px;height:48px;margin:0 auto 12px;display:grid;place-items:center;border-radius:50%;background:#fff0f2;color:#8f0b22;font-size:25px; }
+    #cce-exit-title { margin:0 0 8px;font-size:18px;font-weight:800;color:#8f0b22; }
+    #cce-exit-message { margin:0 0 20px;font-size:14px;line-height:1.6;color:#555; }
+    #cce-exit-actions { display:flex;gap:10px; }
+    #cce-exit-actions button { flex:1;min-height:44px;border:0;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;cursor:pointer; }
+    #cce-exit-stay { background:#f1f1f1;color:#333; } #cce-exit-confirm { background:#8f0b22;color:#fff; }
+    #cce-exit-actions button:focus-visible { outline:3px solid rgba(143,11,34,.28);outline-offset:2px; }
+    @supports (height:100dvh) { body{height:100dvh;} #app-frame{height:100dvh;} }
   </style>
-
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js"></script>
   <script src="./firebase-config.js"></script>
 </head>
 <body>
-  <iframe
-    id="app-frame"
-    title="CODE CASH EXPRESS"
-    src="https://script.google.com/macros/s/AKfycbxjQzbtrImw-ldthwcJK1Ejyk94Ig3BtigFkfO6NmxxH1LaSdlesal3VbgNPKyjNKuK6w/exec"
-    allow="clipboard-read; clipboard-write; camera; geolocation"
-    allowfullscreen
-    loading="eager"
-    referrerpolicy="strict-origin-when-cross-origin">
-  </iframe>
-
+  <iframe id="app-frame" title="CODE CASH EXPRESS" src="https://script.google.com/macros/s/AKfycbxjQzbtrImw-ldthwcJK1Ejyk94Ig3BtigFkfO6NmxxH1LaSdlesal3VbgNPKyjNKuK6w/exec" allow="clipboard-read; clipboard-write; camera; geolocation" allowfullscreen loading="eager" referrerpolicy="strict-origin-when-cross-origin"></iframe>
   <button id="cce-push-button" type="button">🔔 បើកការជូនដំណឹង</button>
+
+  <div id="cce-exit-overlay" aria-hidden="true">
+    <section id="cce-exit-dialog" role="dialog" aria-modal="true" aria-labelledby="cce-exit-title" aria-describedby="cce-exit-message">
+      <div id="cce-exit-icon" aria-hidden="true">ⓘ</div>
+      <h2 id="cce-exit-title">ចាកចេញពីកម្មវិធី?</h2>
+      <p id="cce-exit-message">តើបងពិតជាចង់ចាកចេញពី CODE CASH EXPRESS មែនទេ?</p>
+      <div id="cce-exit-actions">
+        <button id="cce-exit-stay" type="button">បន្តប្រើប្រាស់</button>
+        <button id="cce-exit-confirm" type="button">ចាកចេញ</button>
+      </div>
+    </section>
+  </div>
 
   <script>
     const appFrame = document.getElementById('app-frame');
     const pushButton = document.getElementById('cce-push-button');
-
-    let cceRegistration = null;
-    let cceMessaging = null;
-    let cceLoggedIn = false;
-    let cceFcmToken = '';
-
-    // Remember the exact frame and origin that supplied the authenticated session.
-    // Apps Script HtmlService may send through a nested googleusercontent.com frame.
-    let cceAuthSource = null;
-    let cceAuthOrigin = '';
+    let cceRegistration = null, cceMessaging = null, cceLoggedIn = false, cceFcmToken = '';
+    let cceAuthSource = null, cceAuthOrigin = '';
 
     async function cceRegisterServiceWorker() {
-      if (!('serviceWorker' in navigator)) {
-        throw new Error('Browser មិនគាំទ្រ Service Worker ទេ។');
-      }
-      cceRegistration = await navigator.serviceWorker.register(
-        './service-worker.js', { updateViaCache: 'none' }
-      );
+      if (!('serviceWorker' in navigator)) throw new Error('Browser មិនគាំទ្រ Service Worker ទេ។');
+      cceRegistration = await navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' });
       await cceRegistration.update().catch(() => {});
       return cceRegistration;
     }
-
     async function cceInitializeFirebase() {
       const cfg = self.CCE_FIREBASE_CONFIG || {};
-      if (!cfg.apiKey || !self.CCE_FIREBASE_VAPID_KEY) {
-        throw new Error('Firebase Config ឬ VAPID Key មិនទាន់មាន។');
-      }
+      if (!cfg.apiKey || !self.CCE_FIREBASE_VAPID_KEY) throw new Error('Firebase Config ឬ VAPID Key មិនទាន់មាន។');
       if (!firebase.apps.length) firebase.initializeApp(cfg);
       if (typeof firebase.messaging.isSupported === 'function') {
         const supported = await firebase.messaging.isSupported();
-        if (!supported) throw new Error('Browser នេះមិនគាំទ្រ Firebase Messaging ទេ។');
+        if (!supported) throw new Error('Browser នេះមិនគាំទ្រ Firebase Messaging ទេ।');
       }
       cceMessaging = firebase.messaging();
     }
-
     function cceSendTokenToApp(token) {
       if (!token || !cceLoggedIn || !cceAuthSource || !cceAuthOrigin) {
         console.warn('CCE FCM token not sent: authenticated Apps Script frame is not ready.');
         return false;
       }
       try {
-        cceAuthSource.postMessage({
-          type: 'CCE_FCM_TOKEN',
-          fcmToken: token,
-          device: navigator.userAgent.slice(0, 150)
-        }, cceAuthOrigin);
+        cceAuthSource.postMessage({type:'CCE_FCM_TOKEN',fcmToken:token,device:navigator.userAgent.slice(0,150)},cceAuthOrigin);
         console.log('CCE FCM token sent to the authenticated Apps Script frame.');
         return true;
-      } catch (error) {
-        console.error('CCE FCM token postMessage failed:', error);
-        return false;
-      }
+      } catch(error) { console.error('CCE FCM token postMessage failed:',error);return false; }
     }
-
-    window.addEventListener('message', function(event) {
-      const data = event.data || {};
-
-      // Receive save acknowledgement only from the exact frame previously authenticated.
-      if (data.type === 'CCE_FCM_TOKEN_SAVED') {
-        if (event.source !== cceAuthSource || event.origin !== cceAuthOrigin) {
-          console.warn('CCE token acknowledgement ignored: untrusted sender.');
-          return;
-        }
-        if (data.success) {
-          pushButton.textContent = '✓ Token បានរក្សាទុក';
-          console.log('CCE Browser Push token saved to Apps Script.');
-        } else {
-          pushButton.textContent = '🔔 បើកការជូនដំណឹង';
-          console.error('CCE Browser Push token save failed:', data.error || 'Unknown error');
-          alert('រក្សាទុក FCM Token មិនបានទេ៖ ' + (data.error || 'សូមពិនិត្យ Apps Script'));
-        }
+    window.addEventListener('message',function(event) {
+      const data=event.data||{};
+      if(data.type==='CCE_FCM_TOKEN_SAVED') {
+        if(event.source!==cceAuthSource||event.origin!==cceAuthOrigin) { console.warn('CCE token acknowledgement ignored: untrusted sender.');return; }
+        if(data.success) { pushButton.textContent='✓ Token បានរក្សាទុក';console.log('CCE Browser Push token saved to Apps Script.'); }
+        else { pushButton.textContent='🔔 បើកការជូនដំណឹង';console.error('CCE Browser Push token save failed:',data.error||'Unknown error');alert('រក្សាទុក FCM Token មិនបានទេ៖ '+(data.error||'សូមពិនិត្យ Apps Script')); }
         return;
       }
-
-      if (data.type !== 'CCE_AUTH_CONTEXT' || !data.token) return;
-
-      const fromDirectAppFrame = event.source === appFrame.contentWindow;
-      let fromGoogleHtmlService = false;
-      try {
-        const senderHost = new URL(event.origin).hostname;
-        fromGoogleHtmlService = event.origin.startsWith('https://') &&
-          (senderHost === 'googleusercontent.com' || senderHost.endsWith('.googleusercontent.com'));
-      } catch (e) {}
-
-      if (!fromDirectAppFrame && !fromGoogleHtmlService) {
-        console.warn('CCE auth message ignored: untrusted sender origin', event.origin);
-        return;
-      }
-
-      // Store the real sender. Do not post to appFrame.contentWindow or use "*":
-      // that may be the Apps Script wrapper, not the nested HtmlService page.
-      cceAuthSource = event.source;
-      cceAuthOrigin = event.origin;
-      cceLoggedIn = true;
-      pushButton.style.display = 'block';
+      if(data.type!=='CCE_AUTH_CONTEXT'||!data.token)return;
+      const fromDirectAppFrame=event.source===appFrame.contentWindow;
+      let fromGoogleHtmlService=false;
+      try { const senderHost=new URL(event.origin).hostname;fromGoogleHtmlService=event.origin.startsWith('https://')&&(senderHost==='googleusercontent.com'||senderHost.endsWith('.googleusercontent.com')); } catch(e) {}
+      if(!fromDirectAppFrame&&!fromGoogleHtmlService) { console.warn('CCE auth message ignored: untrusted sender origin',event.origin);return; }
+      cceAuthSource=event.source;cceAuthOrigin=event.origin;cceLoggedIn=true;pushButton.style.display='block';
       console.log('CCE authenticated context received from Apps Script.');
-
-      if (cceFcmToken) cceSendTokenToApp(cceFcmToken);
+      if(cceFcmToken)cceSendTokenToApp(cceFcmToken);
     });
-
-    pushButton.addEventListener('click', async function() {
-      pushButton.disabled = true;
-      pushButton.textContent = 'កំពុងភ្ជាប់...';
+    pushButton.addEventListener('click',async function() {
+      pushButton.disabled=true;pushButton.textContent='កំពុងភ្ជាប់...';
       try {
-        if (!cceLoggedIn || !cceAuthSource || !cceAuthOrigin) {
-          throw new Error('សូម Login ចូលប្រព័ន្ធជាមុនសិន។');
-        }
-        if (!('Notification' in window)) throw new Error('Browser មិនគាំទ្រ Notification ទេ។');
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') throw new Error('បងមិនទាន់អនុញ្ញាត Notification ទេ។');
-        if (!cceRegistration) await cceRegisterServiceWorker();
-        if (!cceMessaging) await cceInitializeFirebase();
-
-        const token = await cceMessaging.getToken({
-          vapidKey: self.CCE_FIREBASE_VAPID_KEY,
-          serviceWorkerRegistration: cceRegistration
-        });
-        if (!token) throw new Error('មិនអាចទទួលបាន FCM Token ទេ។');
-        cceFcmToken = token;
-
-        if (!cceSendTokenToApp(token)) {
-          throw new Error('ផ្ញើ FCM Token ទៅ Apps Script មិនបានទេ។ សូម Reload ហើយ Login ម្តងទៀត។');
-        }
-        pushButton.textContent = 'កំពុងរក្សាទុក Token...';
-      } catch (error) {
-        console.error('CCE Push setup failed:', error);
-        alert(error.message || String(error));
-        pushButton.textContent = '🔔 បើកការជូនដំណឹង';
-      } finally {
-        pushButton.disabled = false;
-      }
+        if(!cceLoggedIn||!cceAuthSource||!cceAuthOrigin)throw new Error('សូម Login ចូលប្រព័ន្ធជាមុនសិន។');
+        if(!('Notification' in window))throw new Error('Browser មិនគាំទ្រ Notification ទេ។');
+        const permission=await Notification.requestPermission();
+        if(permission!=='granted')throw new Error('បងមិនទាន់អនុញ្ញាត Notification ទេ។');
+        if(!cceRegistration)await cceRegisterServiceWorker();
+        if(!cceMessaging)await cceInitializeFirebase();
+        const token=await cceMessaging.getToken({vapidKey:self.CCE_FIREBASE_VAPID_KEY,serviceWorkerRegistration:cceRegistration});
+        if(!token)throw new Error('មិនអាចទទួលបាន FCM Token ទេ។');
+        cceFcmToken=token;
+        if(!cceSendTokenToApp(token))throw new Error('ផ្ញើ FCM Token ទៅ Apps Script មិនបានទេ។ សូម Reload ហើយ Login ម្តងទៀត។');
+        pushButton.textContent='កំពុងរក្សាទុក Token...';
+      } catch(error) { console.error('CCE Push setup failed:',error);alert(error.message||String(error));pushButton.textContent='🔔 បើកការជូនដំណឹង'; }
+      finally { pushButton.disabled=false; }
+    });
+    window.addEventListener('load',async function() {
+      try { await cceRegisterServiceWorker();await cceInitializeFirebase();console.log('CCE PWA and Firebase Messaging initialized.'); }
+      catch(error) { console.error('CCE initialization failed:',error); }
     });
 
-    window.addEventListener('load', async function() {
-      try {
-        await cceRegisterServiceWorker();
-        await cceInitializeFirebase();
-        console.log('CCE PWA and Firebase Messaging initialized.');
-      } catch (error) {
-        console.error('CCE initialization failed:', error);
+    // Back/Exit confirmation for the outer PWA shell.
+    (function cceSetupExitConfirmation() {
+      const overlay=document.getElementById('cce-exit-overlay');
+      const stay=document.getElementById('cce-exit-stay');
+      const confirm=document.getElementById('cce-exit-confirm');
+      let dialogOpen=false,allowExit=false;
+      function addGuard() { try { history.pushState({cceBackGuard:true},'',location.href); } catch(e) { console.warn('CCE back guard unavailable:',e); } }
+      function showDialog() {
+        if(dialogOpen)return;
+        dialogOpen=true;overlay.classList.add('cce-visible');overlay.setAttribute('aria-hidden','false');stay.focus();
       }
-    });
+      function hideDialog() { dialogOpen=false;overlay.classList.remove('cce-visible');overlay.setAttribute('aria-hidden','true'); }
+      window.addEventListener('popstate',function() { if(!allowExit)showDialog(); });
+      stay.addEventListener('click',function() { hideDialog();addGuard(); });
+      confirm.addEventListener('click',function() { allowExit=true;hideDialog(); });
+      document.addEventListener('keydown',function(event) {
+        if(event.key==='Escape'&&dialogOpen) { event.preventDefault();hideDialog();addGuard(); }
+      });
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addGuard,{once:true});
+      else addGuard();
+    })();
   </script>
 </body>
 </html>
